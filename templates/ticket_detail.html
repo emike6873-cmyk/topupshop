@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Ticket #{{ ticket['id'] }} — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:740px; margin:0 auto;">
+  <div class="flex-between">
+    <div>
+      <span class="badge {% if ticket['status'] == 'answered' %}badge-green{% elif ticket['status'] == 'closed' %}badge-red{% else %}badge-amber{% endif %}">{{ ticket['status']|upper }}</span>
+      <h2 style="margin:8px 0 4px;">🎫 Ticket #{{ ticket['id'] }}: {{ ticket['subject'] }}</h2>
+      {% if ticket['order_id'] %}<span class="muted">Order #{{ ticket['order_id'] }}</span>{% endif %}
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('support') }}">⬅️ All Tickets</a>
+  </div>
+
+  <div style="display:flex; flex-direction:column; gap:10px;" class="mt-3">
+    {% for m in messages %}
+      <div style="padding:12px; border-radius:12px; border:1px solid var(--border); background:{% if m['sender_role'] == 'admin' %}rgba(255,46,84,0.12){% else %}var(--bg-elev){% endif %};">
+        <div class="flex-between">
+          <strong>{{ m['sender_name'] }}</strong>
+          <span class="muted" style="font-size:0.78rem;">{{ m['created_at'] }} UTC</span>
+        </div>
+        <p style="margin:6px 0 0; white-space:pre-wrap;">{{ m['message'] }}</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if ticket['status'] != 'closed' %}
+    <form method="post" class="mt-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-group">
+        <label for="reply_msg">Add Reply</label>
+        <textarea id="reply_msg" name="message" rows="3" required placeholder="Type your reply..."></textarea>
+      </div>
+      <button class="btn btn-primary" type="submit">Send Reply</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

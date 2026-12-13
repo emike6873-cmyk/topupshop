@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:14px;">
+  <h1 style="margin:0;">👤 Welcome, {{ current_user['full_name'] }}</h1>
+  <div class="flex-row">
+    <a class="btn btn-green btn-sm" href="{{ url_for('topup') }}">💳 Top Up</a>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('orders') }}">📦 All Orders</a>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Wallet Balance</div>
+    <div class="stat-value" style="color:var(--green);">{{ fmt_curr(current_user['balance_cents']) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Loyalty Points</div>
+    <div class="stat-value" style="color:var(--pink);">{{ current_user['loyalty_points'] }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Orders Placed</div>
+    <div class="stat-value">{{ stats['order_count'] }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Referral Bonus Earned</div>
+    <div class="stat-value">{{ fmt_money(referral['earned_cents']) }}</div>
+  </div>
+</div>
+
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items:start;">
+  <!-- Notifications & Loyalty -->
+  <div class="card">
+    <div class="flex-between">
+      <h3 style="margin:0;">🔔 Notifications</h3>
+      <form method="post" action="{{ url_for('mark_notifs_read') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-secondary btn-sm" type="submit">Mark Read</button>
+      </form>
+    </div>
+    {% if notifications %}
+      <div style="display:flex; flex-direction:column; gap:8px;" class="mt-2">
+        {% for n in notifications[:6] %}
+          <div style="padding:10px; background:var(--bg-elev); border-radius:10px; border:1px solid var(--border);">
+            <div class="flex-between">
+              <strong>{{ n['title'] }}</strong>
+              {% if not n['is_read'] %}<span class="badge badge-pink">New</span>{% endif %}
+            </div>
+            <div class="muted">{{ n['message'] }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted mt-2">No notifications yet.</p>
+    {% endif %}
+
+    <hr style="border-color:var(--border); margin:18px 0;">
+    <h3 style="margin:0 0 8px;">🎁 Referral &amp; Loyalty</h3>
+    <p class="muted">Share your referral link. You earn <strong>{{ store['referral_bonus_percent'] }}%</strong> whenever friends top up!</p>
+    <div class="code-box">
+      <span id="ref-link-text">{{ url_for('register', ref=current_user['referral_code'], _external=True) }}</span>
+      <button class="btn btn-secondary btn-sm" type="button" data-copy-target="ref-link-text">Copy</button>
+    </div>
+    <p class="muted mt-1">Invited users: <strong>{{ referral['invited_count'] }}</strong> • Code: <code>{{ current_user['referral_code'] }}</code></p>
+
+    {% if current_user['loyalty_points'] >= 100 %}
+      <form method="post" action="{{ url_for('redeem_points') }}" class="flex-row mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input name="points" type="number" min="100" step="100" max="{{ current_user['loyalty_points'] }}" value="100" style="width:110px;">
+        <button class="btn btn-primary btn-sm" type="submit">Redeem Points ($1 / 100 pts)</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <!-- Security & Saved -->
+  <div class="card">
+    <h3 style="margin-top:0;">🛡️ Account Security</h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-group">
+        <label>Current Password</label>
+        <input name="current_password" type="password" required>
+      </div>
+      <div class="form-group">
+        <label>New Password (min 6 chars)</label>
+        <input name="new_password" type="password" required minlength="6">
+      </div>
+      <div class="form-group">
+        <label>Confirm Password</label>
+        <input name="confirm_password" type="password" required minlength="6">
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">Update Password</button>
+    </form>
+
+    <hr style="border-color:var(--border); margin:18px 0;">
+    <h3 style="margin:0 0 8px;">❤️ Saved Products</h3>
+    {% if saved_products %}
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        {% for sp in saved_products %}
+          <div class="flex-between" style="padding:8px 10px; background:var(--bg-elev); border-radius:10px; border:1px solid var(--border);">
+            <a href="{{ url_for('product_detail', product_id=sp['id']) }}">{{ sp['name'] }}</a>
+            <span class="muted">{{ fmt_curr(product_price(sp)) }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">No saved products yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Wallet Transaction Ledger -->
+<div class="card mt-3">
+  <h3 style="margin-top:0;">📒 Wallet Transaction Ledger</h3>
+  {% if transactions %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Time (UTC)</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Reference</th></tr>
+        </thead>
+        <tbody>
+          {% for tx in transactions %}
+            <tr>
+              <td class="muted">{{ tx['created_at'] }}</td>
+              <td><span class="badge badge-pink">{{ tx['tx_type'] }}</span></td>
+              <td style="color:{% if tx['amount_cents'] >= 0 %}var(--green){% else %}var(--red){% endif %}; font-weight:700;">
+                {{ '+' if tx['amount_cents'] >= 0 else '' }}{{ fmt_money(tx['amount_cents']) }}
+              </td>
+              <td>{{ fmt_money(tx['balance_after_cents']) }}</td>
+              <td class="muted">{{ tx['reference'] }} — {{ tx['description'] }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No wallet transactions recorded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

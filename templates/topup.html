@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Wallet & Top Up — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div
+  id="topup-config"
+  data-methods='{{ payment_methods|tojson }}'
+  data-etb-rate='{{ etb_rate|tojson }}'
+  data-curr-sym='{{ cfg.currency_symbol }}'
+  hidden
+></div>
+
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items:start;">
+  <div class="card">
+    <h2 style="margin-top:0;">💳 Wallet &amp; Deposits</h2>
+    <p class="muted">
+      Wallet Balance: <strong style="color:var(--text);">{{ fmt_money(current_user['balance_cents']) }}</strong>
+      • Rate: <strong>1 USD = {{ "%g"|format(etb_rate) }} ETB</strong>
+      • Min: <strong>{{ cfg.currency_symbol }}{{ store['min_topup_usd'] }}</strong>
+    </p>
+
+    {% if payment_methods %}
+      <form method="post" enctype="multipart/form-data" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="form-group">
+          <label for="method">1. Select Payment Method (Ethiopia &amp; Global)</label>
+          <select id="method" name="method">
+            {% for m in payment_methods %}
+              <option value="{{ m['id'] }}">{{ m['name'] }} ({{ m['currency'] }} • {{ m['region'] }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>2. Payment Instructions</label>
+          <div class="code-box">
+            <span id="pay-info-text">{{ payment_methods[0]['instructions'] }}</span>
+            <button class="btn btn-secondary btn-sm" type="button" data-copy-target="pay-info-text">Copy</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="amount">3. Amount Sent (<span id="curr-label">{{ payment_methods[0]['currency'] }}</span>)</label>
+          <div id="preset-row" class="pills" style="margin-bottom:8px;"></div>
+          <input id="amount" name="amount" type="number" step="any" min="0.01" required placeholder="Enter amount">
+          <div id="credit-preview" class="muted mt-1" style="color:var(--green); font-weight:700;">Wallet credit: $0.00</div>
+        </div>
+
+        <div id="ref-group" class="form-group">
+          <label for="reference_id">4. Transaction ID / Reference Number</label>
+          <input id="reference_id" name="reference_id" minlength="3" placeholder="e.g. TX123456789">
+        </div>
+
+        <div class="form-group">
+          <label for="screenshot">5. Receipt Screenshot (Optional, PNG/JPG/WEBP)</label>
+          <input id="screenshot" name="screenshot" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+        </div>
+
+        <button class="btn btn-primary" type="submit" style="width:100%;">✅ Submit Deposit Request</button>
+      </form>
+    {% else %}
+      <p class="muted">No payment methods are currently enabled by the administrator.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">📜 Deposit History</h2>
+    {% if history %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Method</th>
+              <th>Sent</th>
+              <th>Credit</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in history %}
+              <tr>
+                <td>#{{ t['id'] }}</td>
+                <td>{{ t['method']|upper }}</td>
+                <td>{{ t['paid_amount'] }} {{ t['paid_currency'] }}</td>
+                <td>{{ fmt_money(t['credit_cents']) }}</td>
+                <td>
+                  {% if t['status'] == 'approved' %}
+                    <span class="badge badge-green">Approved</span>
+                  {% elif t['status'] == 'rejected' %}
+                    <span class="badge badge-red">Rejected</span>
+                  {% else %}
+                    <span class="badge badge-amber">Pending</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No deposits submitted yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

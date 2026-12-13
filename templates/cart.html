@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Shopping Cart — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:16px;">
+  <h1 style="margin:0;">🛒 Shopping Cart</h1>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('shop') }}">← Continue Shopping</a>
+</div>
+
+{% if items %}
+  <div class="grid" style="grid-template-columns: 2fr 1fr; align-items:start;">
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Target / Details</th>
+              <th>Qty</th>
+              <th>Price</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+              <tr>
+                <td>
+                  <strong>{{ item['product_name'] }}</strong>
+                  {% if item['package_name'] %}<div class="muted">{{ item['package_name'] }}</div>{% endif %}
+                </td>
+                <td><code>{{ item['delivery_input'] or 'Auto Stock' }}</code></td>
+                <td>{{ item['quantity'] }}</td>
+                <td><strong>{{ fmt_curr(item['line_total_cents']) }}</strong></td>
+                <td>
+                  <form method="post" action="{{ url_for('cart_remove', item_id=item['id']) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-danger btn-sm" type="submit">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" action="{{ url_for('cart_clear') }}" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-secondary btn-sm" type="submit">Clear Cart</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">⚡ Order Summary</h3>
+      <div class="flex-between">
+        <span class="muted">Subtotal</span>
+        <strong>{{ fmt_curr(subtotal_cents) }}</strong>
+      </div>
+      <div class="flex-between mt-1">
+        <span class="muted">Your Balance</span>
+        <strong>{{ fmt_curr(current_user['balance_cents']) }}</strong>
+      </div>
+
+      <form method="post" action="{{ url_for('cart_checkout') }}" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group">
+          <label for="coupon_code">Coupon Code</label>
+          <input id="coupon_code" name="coupon_code" placeholder="Enter promo code">
+        </div>
+        {% if current_user['loyalty_points'] >= 100 %}
+          <div class="form-group">
+            <label>
+              <input type="checkbox" name="use_points" value="1" style="width:auto; margin-right:6px;">
+              Apply {{ current_user['loyalty_points'] }} Loyalty Points (100 pts = $1.00)
+            </label>
+          </div>
+        {% endif %}
+        <button class="btn btn-primary" type="submit" style="width:100%;">✅ Complete Instant Checkout</button>
+      </form>
+      <a class="btn btn-green mt-2" href="{{ url_for('topup') }}" style="width:100%;">💳 Need Funds? Top Up Wallet</a>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    <p class="muted">Your cart is empty. Browse the marketplace to add game top-ups or digital accounts.</p>
+    <a class="btn btn-primary" href="{{ url_for('shop') }}">🛍️ Browse Marketplace</a>
+  </div>
+{% endif %}
+{% endblock %}

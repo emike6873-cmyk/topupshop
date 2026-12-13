@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Orders — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="flex-between">
+    <h2 style="margin:0;">📦 Purchase &amp; Order History</h2>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('shop') }}">🛍️ Marketplace</a>
+  </div>
+
+  {% if orders %}
+    <div class="table-wrap mt-2">
+      <table>
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Tracking</th>
+            <th>Product</th>
+            <th>Qty</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Date (UTC)</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td><strong>#{{ o['id'] }}</strong></td>
+              <td><code>{{ o['tracking_code'] or '—' }}</code></td>
+              <td>{{ o['product_name'] }}</td>
+              <td>{{ o['quantity'] }}</td>
+              <td>{{ fmt_money(o['total_cents']) }}</td>
+              <td>
+                {% if o['status'] == 'completed' %}
+                  <span class="badge badge-green">Completed</span>
+                {% elif o['status'] == 'refunded' %}
+                  <span class="badge badge-red">Refunded</span>
+                {% else %}
+                  <span class="badge badge-amber">Processing</span>
+                {% endif %}
+              </td>
+              <td class="muted">{{ o['created_at'] }}</td>
+              <td><a class="btn btn-secondary btn-sm" href="{{ url_for('order_detail', order_id=o['id']) }}">Track &amp; Receipt</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted mt-2">You haven't placed any orders yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

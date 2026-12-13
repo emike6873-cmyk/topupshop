@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Marketplace — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:14px;">
+  <h1 style="margin:0;">🛍️ Digital Marketplace</h1>
+  <span class="muted">{{ products|length }} product(s) found</span>
+</div>
+
+<form method="get" action="{{ url_for('shop') }}" class="search-bar">
+  {% if active_cat is not none %}<input type="hidden" name="cat" value="{{ active_cat }}">{% endif %}
+  {% if active_tag %}<input type="hidden" name="tag" value="{{ active_tag }}">{% endif %}
+  <input name="q" value="{{ search_query }}" placeholder="Search games, gift cards, Telegram Premium, Discord Nitro...">
+  <button class="btn btn-primary" type="submit">🔍 Search</button>
+  {% if search_query or active_cat or active_tag %}
+    <a class="btn btn-secondary" href="{{ url_for('shop') }}">Reset</a>
+  {% endif %}
+</form>
+
+<div class="pills">
+  <a class="pill {% if active_cat is none and not active_tag %}active{% endif %}" href="{{ url_for('shop') }}">All</a>
+  <a class="pill {% if active_tag == 'featured' %}active{% endif %}" href="{{ url_for('shop', tag='featured') }}">🌟 Featured</a>
+  <a class="pill {% if active_tag == 'offer' %}active{% endif %}" href="{{ url_for('shop', tag='offer') }}">🔥 Offers</a>
+  <a class="pill {% if active_tag == 'popular' %}active{% endif %}" href="{{ url_for('shop', tag='popular') }}">🎮 Popular</a>
+  <a class="pill {% if active_tag == 'trending' %}active{% endif %}" href="{{ url_for('shop', tag='trending') }}">📈 Trending</a>
+  {% for cat in categories %}
+    <a class="pill {% if active_cat == cat['id'] %}active{% endif %}" href="{{ url_for('shop', cat=cat['id'], q=search_query or None) }}">
+      {{ cat['icon'] or '📁' }} {{ cat['name'] }}
+    </a>
+  {% endfor %}
+</div>
+
+{% if products %}
+  <div class="grid">
+    {% for p in products %}{% include "_product_card.html" %}{% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    <p class="muted" style="margin:0;">No products matched your filter. Try clearing filters or ask our AI Support widget below.</p>
+  </div>
+{% endif %}
+{% endblock %}

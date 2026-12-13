@@ -1,0 +1,55 @@
+{% set is_service = (p['product_type'] == 'service') %}
+{% set eff_cents = product_price(p) %}
+{% set available = is_service or (p['stock_count'] > 0) %}
+<article class="product-card">
+  <a href="{{ url_for('product_detail', product_id=p['id']) }}" class="product-thumb-wrap">
+    <img class="product-thumb" src="{{ p['image_url'] or '/static/img/products/default.svg' }}" alt="{{ p['name'] }}" loading="lazy">
+    {% if p['discount_percent'] and p['discount_percent'] > 0 %}
+      <span class="product-discount-tag">-{{ p['discount_percent'] }}% OFF</span>
+    {% endif %}
+  </a>
+  <div class="product-body">
+    <div>
+      <div class="flex-between">
+        <span class="badge badge-pink">{{ p['category_name'] }}</span>
+        {% if is_service %}
+          <span class="badge badge-amber">{{ p['delivery_method'] or 'Fast Top-Up' }}</span>
+        {% elif p['stock_count'] > 0 %}
+          <span class="badge badge-green">{{ p['stock_count'] }} in stock</span>
+        {% else %}
+          <span class="badge badge-red">{{ t('out_of_stock') }}</span>
+        {% endif %}
+      </div>
+      <h3 style="margin: 10px 0 4px; font-size:1.05rem;">
+        <a href="{{ url_for('product_detail', product_id=p['id']) }}" style="color:var(--text);">{{ p['name'] }}</a>
+      </h3>
+      <p class="muted" style="margin:0; font-size:0.84rem; min-height:36px;">{{ p['description'] }}</p>
+    </div>
+
+    <div class="mt-2">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <div>
+          <strong style="font-size:1.2rem;">{{ fmt_curr(eff_cents) }}</strong>
+          {% if active_currency != 'ETB' %}
+            <span class="muted" style="font-size:0.8rem;"> (~{{ fmt_etb(eff_cents) }})</span>
+          {% endif %}
+        </div>
+        <span class="muted" style="font-size:0.78rem;">🌍 {{ p['region'] or 'Global' }}</span>
+      </div>
+      <div class="flex-row">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('product_detail', product_id=p['id']) }}" style="flex:1;">
+          {{ '⚡ Order Now' if available else 'View Product' }}
+        </a>
+        {% if current_user %}
+          <form method="post" action="{{ url_for('toggle_save', product_id=p['id']) }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <button class="btn btn-secondary btn-sm" type="submit" title="Save product">
+              {{ '❤️' if p['id'] in saved_ids else '🤍' }}
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</article>

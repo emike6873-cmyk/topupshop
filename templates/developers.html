@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Developer API Portal — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div class="hero" style="padding:24px;">
+  <div>
+    <span class="badge badge-pink">REST API v1 • WEBHOOKS • SANDBOX</span>
+    <h1 style="margin:8px 0 6px;">🔌 TOPUPSHOP Developer Portal</h1>
+    <p>Connect your storefront, Telegram bot, or mobile app to TOPUPSHOP with Bearer API keys, HMAC-SHA256 webhooks, and live/sandbox environments.</p>
+  </div>
+  {% if current_user %}
+    <div class="card" style="min-width:210px;">
+      <div class="stat-label">API Wallet Balance</div>
+      <div class="stat-value" style="color:var(--green);">{{ fmt_money(current_user['balance_cents']) }}</div>
+      <div class="muted">{{ usage['total_requests'] }} requests • {{ usage['avg_latency_ms'] }}ms avg</div>
+    </div>
+  {% endif %}
+</div>
+
+{% if new_key %}
+  <div class="flash flash-success">
+    <div><strong>🔑 Copy your new API Key now (shown once only):</strong></div>
+    <div class="code-box mt-1">
+      <span id="new-api-key-val">{{ new_key }}</span>
+      <button class="btn btn-primary btn-sm" type="button" data-copy-target="new-api-key-val">Copy Key</button>
+    </div>
+  </div>
+{% endif %}
+
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); align-items:start;">
+  <!-- Key Management & Webhooks -->
+  <div class="card">
+    <h2 style="margin-top:0;">🔑 API Keys</h2>
+    {% if current_user %}
+      <form method="post" action="{{ url_for('dev_create_key') }}" class="flex-row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input name="name" required placeholder="Key name (e.g. My App)" style="flex:2;">
+        <select name="environment" style="flex:1;">
+          <option value="live">Live</option>
+          <option value="sandbox">Sandbox</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="submit">Generate Key</button>
+      </form>
+
+      {% if keys %}
+        <div class="table-wrap mt-2">
+          <table>
+            <thead><tr><th>Name</th><th>Key</th><th>Env</th><th>Limit</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {% for k in keys %}
+                <tr>
+                  <td>{{ k['name'] }}</td>
+                  <td><code>{{ k['key_prefix'] }}</code></td>
+                  <td><span class="badge {% if k['environment'] == 'live' %}badge-green{% else %}badge-amber{% endif %}">{{ k['environment'] }}</span></td>
+                  <td>{{ k['rate_limit_per_min'] }}/min</td>
+                  <td>{{ 'Active' if k['is_active'] else 'Revoked' }}</td>
+                  <td>
+                    {% if k['is_active'] %}
+                      <form method="post" action="{{ url_for('dev_revoke_key', key_id=k['id']) }}" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-danger btn-sm" type="submit">Revoke</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+      <hr style="border-color:var(--border); margin:20px 0;">
+      <h3 style="margin-top:0;">🔔 Webhook Configuration</h3>
+      <form method="post" action="{{ url_for('dev_save_webhook') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group">
+          <label>Webhook Callback URL (HTTPS recommended)</label>
+          <input name="webhook_url" value="{{ webhook['url'] if webhook else '' }}" placeholder="https://yoursite.com/webhooks/topupshop" required>
+        </div>
+        {% if webhook %}
+          <p class="muted">Signing Secret: <code>{{ webhook['signing_secret'] }}</code> • Last status: <strong>{{ webhook['last_status'] or 'Never called' }}</strong></p>
+        {% endif %}
+        <button class="btn btn-secondary btn-sm" type="submit">Save Webhook</button>
+      </form>
+    {% else %}
+      <p class="muted">Sign in to generate API keys, configure webhooks, and view request logs.</p>
+      <a class="btn btn-primary" href="{{ url_for('login', next='/developers') }}">Sign In</a>
+    {% endif %}
+  </div>
+
+  <!-- Documentation & Sandbox Tester -->
+  <div class="card">
+    <h2 style="margin-top:0;">📘 API Documentation &amp; Test Runner</h2>
+    <p class="muted">Authenticate every request with header <code>Authorization: Bearer YOUR_API_KEY</code>. Sandbox keys (<code>tsk_test_...</code>) run dry-run order validation without charging balances.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET</code></td><td><code>/api/v1/products</code></td><td>List catalog &amp; packages</td></tr>
+          <tr><td><code>GET</code></td><td><code>/api/v1/products/&lt;id&gt;</code></td><td>Product details</td></tr>
+          <tr><td><code>GET</code></td><td><code>/api/v1/balance</code></td><td>Wallet balance</td></tr>
+          <tr><td><code>POST</code></td><td><code>/api/v1/orders</code></td><td>Place live or sandbox order</td></tr>
+          <tr><td><code>GET</code></td><td><code>/api/v1/orders/&lt;id&gt;</code></td><td>Order status &amp; credentials</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4 class="mt-2">cURL Quick Example</h4>
+    <div class="code-box" style="font-size:0.78rem;">
+      <span>curl -H "Authorization: Bearer tsk_live_..." {{ request.url_root.rstrip('/') }}/api/v1/products</span>
+    </div>
+
+    <h4 class="mt-2">🧪 Interactive Test Environment</h4>
+    <form id="api-test-form">
+      <div class="form-group">
+        <label for="test-api-key">Paste API Key</label>
+        <input id="test-api-key" placeholder="tsk_test_... or tsk_live_...">
+      </div>
+      <div class="flex-row">
+        <select id="test-api-endpoint" style="flex:1;">
+          <option value="/api/v1/products">GET /api/v1/products</option>
+          <option value="/api/v1/balance">GET /api/v1/balance</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="submit">Run Request</button>
+      </div>
+    </form>
+    <pre id="api-test-output" style="background:var(--bg); border:1px solid var(--border); padding:10px; border-radius:10px; overflow:auto; max-height:190px; font-size:0.78rem;" class="mt-2">Output will appear here...</pre>
+  </div>
+</div>
+
+{% if current_user and logs %}
+  <div class="card mt-3">
+    <h3 style="margin-top:0;">📊 Recent API Request Logs</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time (UTC)</th><th>Method</th><th>Endpoint</th><th>Status</th><th>Env</th><th>Latency</th></tr></thead>
+        <tbody>
+          {% for l in logs %}
+            <tr>
+              <td class="muted">{{ l['created_at'] }}</td>
+              <td><code>{{ l['method'] }}</code></td>
+              <td><code>{{ l['endpoint'] }}</code></td>
+              <td><span class="badge {% if l['status_code'] < 400 %}badge-green{% else %}badge-red{% endif %}">{{ l['status_code'] }}</span></td>
+              <td>{{ l['environment'] }}</td>
+              <td class="muted">{{ l['latency_ms'] }}ms</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

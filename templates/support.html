@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Support Center — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items:start;">
+  <div class="card">
+    <h2 style="margin-top:0;">🎫 Open a Support Ticket</h2>
+    <p class="muted">Need help with an order, top-up, or API integration? Submit a ticket or contact <strong>{{ support_contact }}</strong>.</p>
+    <form method="post" class="mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-group">
+        <label for="subject">Subject</label>
+        <input id="subject" name="subject" required minlength="3" placeholder="e.g. Delayed order #12 or Telebirr receipt">
+      </div>
+      <div class="form-group">
+        <label for="order_id">Related Order ID (Optional)</label>
+        <input id="order_id" name="order_id" type="number" min="1" placeholder="e.g. 12">
+      </div>
+      <div class="form-group">
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="4" required minlength="3" placeholder="Describe your question clearly..."></textarea>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;">Send Support Ticket</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">📂 My Support Tickets</h2>
+    {% if not current_user %}
+      <p class="muted">Sign in to view your previous support tickets.</p>
+    {% elif tickets %}
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        {% for tk in tickets %}
+          <a href="{{ url_for('support_ticket', ticket_id=tk['id']) }}" class="flex-between" style="padding:12px; background:var(--bg-elev); border:1px solid var(--border); border-radius:12px; text-decoration:none; color:var(--text);">
+            <div>
+              <strong>#{{ tk['id'] }} • {{ tk['subject'] }}</strong>
+              <div class="muted" style="font-size:0.78rem;">Updated: {{ tk['updated_at'] }}</div>
+            </div>
+            <span class="badge {% if tk['status'] == 'answered' %}badge-green{% elif tk['status'] == 'closed' %}badge-red{% else %}badge-amber{% endif %}">{{ tk['status']|upper }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">You have not opened any tickets yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{{ store['store_name'] }} — {{ store['hero_title'] }}{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <span class="badge badge-pink" style="margin-bottom:10px;">ETHIOPIA &amp; GLOBAL MARKETPLACE</span>
+    <h1>{{ store['hero_title'] }}</h1>
+    <p>{{ store['hero_subtitle'] }}</p>
+    <div class="flex-row mt-2">
+      <a class="btn btn-primary" href="{{ url_for('shop') }}">🛍️ {{ t('hero_cta_shop') }}</a>
+      {% if current_user %}
+        <a class="btn btn-green" href="{{ url_for('topup') }}">💳 {{ t('hero_cta_topup') }}</a>
+      {% else %}
+        <a class="btn btn-secondary" href="{{ url_for('register') }}">🚀 Create Free Account</a>
+      {% endif %}
+      {% if channel_url %}
+        <a class="btn btn-secondary" href="{{ channel_url }}" target="_blank" rel="noopener">📢 Join Channel</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card" style="min-width:250px; background:rgba(15,16,24,0.85);">
+    <div class="stat-label">Supported Payments</div>
+    <div class="mt-1" style="font-weight:700;">📱 Telebirr • 🏦 CBE Birr • Ebirr</div>
+    <div class="muted mt-1">🪙 USDT Crypto • 🌍 Global Cards</div>
+    <div class="mt-2"><span class="badge badge-green">Live Rate: 1 USD = {{ "%g"|format(etb_rate) }} ETB</span></div>
+  </div>
+</section>
+
+{% if store['store_maintenance'] == '1' %}
+  <div class="flash flash-warning">🛠️ Maintenance mode is currently active. Orders are paused temporarily.</div>
+{% endif %}
+
+<form method="get" action="{{ url_for('shop') }}" class="search-bar">
+  <input name="q" placeholder="Search PUBG UC, Free Fire Diamonds, Steam, Telegram Premium, Discord Nitro...">
+  <button class="btn btn-primary" type="submit">🔍 Search</button>
+</form>
+
+<div class="promo-grid">
+  <a href="{{ url_for('shop', tag='offer') }}" class="promo-card" style="text-decoration:none; color:var(--text);">
+    <div>
+      <span class="badge badge-pink">FLASH DEALS</span>
+      <h3 style="margin:6px 0 4px;">🔥 Special Offers</h3>
+      <span class="muted">Save up to 10% on game top-ups &amp; subscriptions</span>
+    </div>
+    <span style="font-size:1.8rem;">⚡</span>
+  </a>
+  <a href="{{ url_for('topup') }}" class="promo-card" style="text-decoration:none; color:var(--text);">
+    <div>
+      <span class="badge badge-green">ETHIOPIA &amp; GLOBAL</span>
+      <h3 style="margin:6px 0 4px;">💳 Instant Wallet Top-Up</h3>
+      <span class="muted">Telebirr, CBE Birr, Ebirr, Bank &amp; USDT</span>
+    </div>
+    <span style="font-size:1.8rem;">💎</span>
+  </a>
+  <a href="{{ url_for('developers') }}" class="promo-card" style="text-decoration:none; color:var(--text);">
+    <div>
+      <span class="badge badge-amber">DEVELOPERS</span>
+      <h3 style="margin:6px 0 4px;">🔌 REST API &amp; Webhooks</h3>
+      <span class="muted">Connect your store or app to TOPUPSHOP</span>
+    </div>
+    <span style="font-size:1.8rem;">🛠️</span>
+  </a>
+</div>
+
+<div class="section-head">
+  <h2>{{ t('categories') }}</h2>
+  <a href="{{ url_for('shop') }}">View All →</a>
+</div>
+<div class="cat-grid">
+  {% for cat in categories %}
+    <a class="cat-tile" href="{{ url_for('shop', cat=cat['id']) }}">
+      <span style="font-size:1.5rem;">{{ cat['icon'] or '🎮' }}</span>
+      <div>
+        <div style="font-weight:700; font-size:0.9rem;">{{ cat['name'] }}</div>
+        <div class="muted" style="font-size:0.76rem;">{{ cat['product_count'] }} item(s)</div>
+      </div>
+    </a>
+  {% endfor %}
+</div>
+
+{% if featured %}
+  <div class="section-head">
+    <h2>🌟 {{ t('featured') }}</h2>
+    <a href="{{ url_for('shop', tag='featured') }}">See All →</a>
+  </div>
+  <div class="grid">
+    {% for p in featured %}{% include "_product_card.html" %}{% endfor %}
+  </div>
+{% endif %}
+
+{% if popular %}
+  <div class="section-head">
+    <h2>🎮 {{ t('popular_games') }}</h2>
+    <a href="{{ url_for('shop', tag='popular') }}">See All →</a>
+  </div>
+  <div class="grid">
+    {% for p in popular %}{% include "_product_card.html" %}{% endfor %}
+  </div>
+{% endif %}
+
+{% if offers %}
+  <div class="section-head">
+    <h2>🔥 {{ t('offers') }}</h2>
+    <a href="{{ url_for('shop', tag='offer') }}">See All →</a>
+  </div>
+  <div class="grid">
+    {% for p in offers %}{% include "_product_card.html" %}{% endfor %}
+  </div>
+{% endif %}
+
+{% if trending %}
+  <div class="section-head">
+    <h2>📈 {{ t('trending') }}</h2>
+    <a href="{{ url_for('shop', tag='trending') }}">See All →</a>
+  </div>
+  <div class="grid">
+    {% for p in trending %}{% include "_product_card.html" %}{% endfor %}
+  </div>
+{% endif %}
+
+{% if new_arrivals %}
+  <div class="section-head">
+    <h2>🆕 {{ t('new_arrivals') }}</h2>
+    <a href="{{ url_for('shop', tag='new') }}">See All →</a>
+  </div>
+  <div class="grid">
+    {% for p in new_arrivals %}{% include "_product_card.html" %}{% endfor %}
+  </div>
+{% endif %}
+
+{% if recently_viewed %}
+  <div class="section-head">
+    <h2>👁️ {{ t('recently_viewed') }}</h2>
+  </div>
+  <div class="grid">
+    {% for p in recently_viewed %}{% include "_product_card.html" %}{% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

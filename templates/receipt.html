@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TOPUPSHOP Receipt #{{ order['id'] }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 680px; margin: 40px auto; color: #111; line-height: 1.5; }
+    .box { border: 1px solid #ddd; border-radius: 10px; padding: 24px; }
+    h1 { margin-top: 0; color: #e11d48; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    td { padding: 8px 0; border-bottom: 1px solid #eee; }
+    code { background: #f4f4f5; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>{{ store['store_emoji'] }} {{ store['store_name'] }} — Official Receipt</h1>
+    <table>
+      <tr><td><strong>Order ID</strong></td><td>#{{ order['id'] }}</td></tr>
+      <tr><td><strong>Tracking Code</strong></td><td><code>{{ order['tracking_code'] }}</code></td></tr>
+      <tr><td><strong>Product</strong></td><td>{{ order['product_name'] }}</td></tr>
+      <tr><td><strong>Quantity</strong></td><td>{{ order['quantity'] }}</td></tr>
+      <tr><td><strong>Total Paid</strong></td><td>{{ fmt_money(order['total_cents']) }}</td></tr>
+      <tr><td><strong>Status</strong></td><td>{{ order['status']|upper }}</td></tr>
+      <tr><td><strong>Date (UTC)</strong></td><td>{{ order['created_at'] }}</td></tr>
+      {% if order['delivery_input'] %}
+        <tr><td><strong>Delivery Target</strong></td><td><code>{{ order['delivery_input'] }}</code></td></tr>
+      {% endif %}
+    </table>
+    {% if credentials %}
+      <h3>Delivered Credentials / Codes</h3>
+      <ul>
+        {% for c in credentials %}<li><code>{{ c }}</code></li>{% endfor %}
+      </ul>
+    {% endif %}
+    <p style="margin-top:24px; font-size:12px; color:#666;">Support: {{ support_contact }}</p>
+  </div>
+</body>
+</html>

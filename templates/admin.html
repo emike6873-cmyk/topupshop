@@ -1,0 +1,554 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:16px;">
+  <div>
+    <h1 style="margin:0;">🛠 TOPUPSHOP Admin Control Center</h1>
+    <span class="muted">Analytics, Orders, Payments, Catalog, Coupons, API, Support &amp; Full Store Customization</span>
+  </div>
+  <div class="flex-row">
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('admin_export_orders_csv') }}">⬇️ Export Sales CSV</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('index') }}">🛍️ View Storefront</a>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card"><div class="stat-label">Sales Revenue</div><div class="stat-value" style="color:var(--green);">{{ fmt_money(stats['revenue_cents']) }}</div></div>
+  <div class="stat-card"><div class="stat-label">Orders</div><div class="stat-value">{{ stats['orders_count'] }}</div></div>
+  <div class="stat-card"><div class="stat-label">Pending Top-Ups</div><div class="stat-value" style="color:var(--amber);">{{ stats['pending_topups'] }}</div></div>
+  <div class="stat-card"><div class="stat-label">Pending Orders</div><div class="stat-value" style="color:var(--amber);">{{ stats['pending_orders'] }}</div></div>
+  <div class="stat-card"><div class="stat-label">Pending Refunds</div><div class="stat-value" style="color:var(--pink);">{{ analytics['pending_refunds'] }}</div></div>
+  <div class="stat-card"><div class="stat-label">Open Tickets</div><div class="stat-value">{{ analytics['open_tickets'] }}</div></div>
+  <div class="stat-card"><div class="stat-label">Users</div><div class="stat-value">{{ stats['users_count'] }}</div></div>
+  <div class="stat-card"><div class="stat-label">Stock Items</div><div class="stat-value">{{ stats['unsold_stock'] }}</div></div>
+</div>
+
+<div class="pills">
+  <a class="pill {% if tab == 'topups' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='topups') }}">⏳ Top-Ups ({{ stats['pending_topups'] }})</a>
+  <a class="pill {% if tab == 'orders' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='orders') }}">📦 Orders ({{ stats['pending_orders'] }})</a>
+  <a class="pill {% if tab == 'refunds' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='refunds') }}">↩️ Refunds ({{ analytics['pending_refunds'] }})</a>
+  <a class="pill {% if tab == 'catalog' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='catalog') }}">🏷️ Catalog &amp; Stock</a>
+  <a class="pill {% if tab == 'coupons' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='coupons') }}">🎟️ Coupons &amp; Referrals</a>
+  <a class="pill {% if tab == 'support' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='support') }}">🎫 Support ({{ analytics['open_tickets'] }})</a>
+  <a class="pill {% if tab == 'api' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='api') }}">🔌 API Keys &amp; Logs</a>
+  <a class="pill {% if tab == 'customize' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='customize') }}">🎨 Customize Store</a>
+  <a class="pill {% if tab == 'users' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='users') }}">👥 Users &amp; Roles</a>
+  <a class="pill {% if tab == 'analytics' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='analytics') }}">📊 Analytics</a>
+  <a class="pill {% if tab == 'security' %}active{% endif %}" href="{{ url_for('admin_dashboard', tab='security') }}">🛡️ Security</a>
+</div>
+
+{% if tab == 'topups' %}
+  <div class="card">
+    <h2 style="margin-top:0;">💳 Payment Verification Queue</h2>
+    {% if topups %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>User</th><th>Method</th><th>Sent</th><th>Credit</th><th>Ref</th><th>Receipt</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for t in topups %}
+              <tr>
+                <td><strong>#{{ t['id'] }}</strong></td>
+                <td>{{ t['username'] or t['full_name'] }} <span class="muted">({{ t['user_id'] }})</span></td>
+                <td>{{ t['method']|upper }}</td>
+                <td>{{ t['paid_amount'] }} {{ t['paid_currency'] }}</td>
+                <td><strong>{{ fmt_money(t['credit_cents']) }}</strong></td>
+                <td><code>{{ t['reference_id'] }}</code></td>
+                <td>
+                  {% if t['screenshot_file_id'] and '.' in t['screenshot_file_id'] %}
+                    <a href="{{ url_for('view_receipt', filename=t['screenshot_file_id']) }}" target="_blank" rel="noopener">View</a>
+                  {% else %}<span class="muted">—</span>{% endif %}
+                </td>
+                <td><span class="badge {% if t['status'] == 'approved' %}badge-green{% elif t['status'] == 'rejected' %}badge-red{% else %}badge-amber{% endif %}">{{ t['status']|title }}</span></td>
+                <td>
+                  {% if t['status'] == 'pending' %}
+                    <div class="flex-row">
+                      <form method="post" action="{{ url_for('admin_topup_action', topup_id=t['id'], action='approve') }}" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-green btn-sm" type="submit">Approve</button>
+                      </form>
+                      <form method="post" action="{{ url_for('admin_topup_action', topup_id=t['id'], action='reject') }}" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-danger btn-sm" type="submit">Reject</button>
+                      </form>
+                    </div>
+                  {% else %}<span class="muted">Done</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}<p class="muted">No top-up requests yet.</p>{% endif %}
+  </div>
+
+{% elif tab == 'orders' %}
+  <div class="card">
+    <h2 style="margin-top:0;">📦 Customer Orders &amp; Fulfillment</h2>
+    {% if orders_list %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Order</th><th>Customer</th><th>Product</th><th>Target / UID</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for o in orders_list %}
+              <tr>
+                <td><a href="{{ url_for('order_detail', order_id=o['id']) }}"><strong>#{{ o['id'] }}</strong></a></td>
+                <td>{{ o['username'] or o['full_name'] }}</td>
+                <td>{{ o['product_name'] }} × {{ o['quantity'] }}</td>
+                <td><code>{{ o['delivery_input'] or 'Auto Stock' }}</code></td>
+                <td>{{ fmt_money(o['total_cents']) }}</td>
+                <td><span class="badge {% if o['status'] == 'completed' %}badge-green{% elif o['status'] == 'refunded' %}badge-red{% else %}badge-amber{% endif %}">{{ o['status']|title }}</span></td>
+                <td>
+                  {% if o['status'] == 'pending' %}
+                    <div class="flex-row">
+                      <form method="post" action="{{ url_for('admin_order_action', order_id=o['id'], action='complete') }}" class="flex-row" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input name="admin_note" placeholder="Delivery note" style="width:120px; padding:6px 8px;">
+                        <button class="btn btn-green btn-sm" type="submit">Complete</button>
+                      </form>
+                      <form method="post" action="{{ url_for('admin_order_action', order_id=o['id'], action='refund') }}" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-danger btn-sm" type="submit">Refund</button>
+                      </form>
+                    </div>
+                  {% else %}<span class="muted">{{ o['admin_note'] or 'Done' }}</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}<p class="muted">No orders yet.</p>{% endif %}
+  </div>
+
+{% elif tab == 'refunds' %}
+  <div class="card">
+    <h2 style="margin-top:0;">↩️ Refund &amp; Cancellation Requests</h2>
+    {% if refunds %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Order</th><th>User</th><th>Amount</th><th>Reason</th><th>Status</th><th>Review</th></tr></thead>
+          <tbody>
+            {% for r in refunds %}
+              <tr>
+                <td>#{{ r['id'] }}</td>
+                <td><a href="{{ url_for('order_detail', order_id=r['order_id']) }}">#{{ r['order_id'] }} ({{ r['product_name'] }})</a></td>
+                <td>{{ r['username'] or r['full_name'] }}</td>
+                <td>{{ fmt_money(r['total_cents']) }}</td>
+                <td>{{ r['reason'] }}</td>
+                <td><span class="badge {% if r['status'] == 'approved' %}badge-green{% elif r['status'] == 'rejected' %}badge-red{% else %}badge-amber{% endif %}">{{ r['status']|title }}</span></td>
+                <td>
+                  {% if r['status'] == 'pending' %}
+                    <div class="flex-row">
+                      <form method="post" action="{{ url_for('admin_refund_action', refund_id=r['id'], action='approve') }}" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-green btn-sm" type="submit">Approve Refund</button>
+                      </form>
+                      <form method="post" action="{{ url_for('admin_refund_action', refund_id=r['id'], action='reject') }}" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-danger btn-sm" type="submit">Reject</button>
+                      </form>
+                    </div>
+                  {% else %}<span class="muted">{{ r['admin_note'] or 'Reviewed' }}</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}<p class="muted">No refund requests yet.</p>{% endif %}
+  </div>
+
+{% elif tab == 'catalog' %}
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+    <div class="card">
+      <h3 style="margin-top:0;">📁 Categories</h3>
+      <form method="post" action="{{ url_for('admin_create_category') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group"><label>Category Name</label><input name="name" required placeholder="e.g. Valorant Points"></div>
+        <div class="form-group"><label>Description</label><input name="description" placeholder="Instant digital codes"></div>
+        <button class="btn btn-primary" type="submit">Create Category</button>
+      </form>
+      <div style="display:flex; flex-direction:column; gap:8px;" class="mt-2">
+        {% for c in categories %}
+          <div class="flex-between" style="padding:8px 10px; background:var(--bg-elev); border-radius:10px; border:1px solid var(--border);">
+            <span>{{ c['icon'] or '📁' }} {{ c['name'] }} <span class="muted">({{ c['product_count'] }})</span></span>
+            <form method="post" action="{{ url_for('admin_toggle_category', cat_id=c['id']) }}" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-secondary btn-sm" type="submit">{{ 'Hide' if c['is_active'] else 'Show' }}</button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">🏷️ Add Product</h3>
+      <form method="post" action="{{ url_for('admin_create_product') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group"><label>Category</label>
+          <select name="category_id" required>
+            {% for c in categories %}<option value="{{ c['id'] }}">{{ c['name'] }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Product Type</label>
+          <select name="product_type">
+            <option value="account">🔐 Instant Account Stock</option>
+            <option value="service">⚡ Player ID Top-Up / Service</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Name</label><input name="name" required placeholder="e.g. 660 PUBG UC"></div>
+        <div class="flex-row">
+          <div class="form-group" style="flex:1;"><label>Price ({{ cfg.currency_code }})</label><input name="price" type="number" step="0.01" min="0.01" required></div>
+          <div class="form-group" style="flex:1;"><label>Discount %</label><input name="discount_percent" type="number" min="0" max="90" value="0"></div>
+        </div>
+        <div class="flex-row">
+          <div class="form-group" style="flex:1;"><label>Region</label><input name="region" value="Global"></div>
+          <div class="form-group" style="flex:1;"><label>Input Label</label><input name="input_label" value="Player ID / Account Info"></div>
+        </div>
+        <div class="form-group"><label>Badges (comma-separated)</label><input name="badges" placeholder="featured,popular,trending,offer,new"></div>
+        <div class="form-group"><label>Description</label><input name="description" placeholder="Fast delivery worldwide"></div>
+        <button class="btn btn-green" type="submit">Create Product</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mt-3">
+    <h3 style="margin-top:0;">📦 Products, Pricing &amp; Stock</h3>
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      {% for p in products %}
+        <div style="padding:14px; background:var(--bg-elev); border:1px solid var(--border); border-radius:12px;">
+          <div class="flex-between">
+            <div>
+              <strong>{{ p['name'] }}</strong>
+              <span class="badge badge-pink">{{ p['category_name'] }}</span>
+              {% if p['product_type'] == 'service' %}<span class="badge badge-amber">ID Service</span>{% else %}<span class="badge {% if p['stock_count'] > 0 %}badge-green{% else %}badge-red{% endif %}">{{ p['stock_count'] }} in stock</span>{% endif %}
+              {% if p['discount_percent'] %}<span class="badge badge-pink">-{{ p['discount_percent'] }}%</span>{% endif %}
+              {% if not p['is_active'] %}<span class="badge badge-red">Hidden</span>{% endif %}
+            </div>
+            <div class="flex-row">
+              <form method="post" action="{{ url_for('admin_toggle_product', prod_id=p['id']) }}" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-secondary btn-sm" type="submit">{{ 'Hide' if p['is_active'] else 'Activate' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin_delete_product', prod_id=p['id']) }}" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="grid mt-2" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+            <form method="post" action="{{ url_for('admin_edit_product', prod_id=p['id']) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="flex-row">
+                <input name="name" value="{{ p['name'] }}" required style="flex:2;">
+                <input name="price" type="number" step="0.01" min="0.01" value="{{ '%.2f'|format(p['price_cents'] / 100) }}" required style="flex:1;">
+                <input name="discount_percent" type="number" min="0" max="90" value="{{ p['discount_percent'] or 0 }}" title="Discount %" style="width:70px;">
+              </div>
+              <div class="flex-row mt-1">
+                <select name="product_type" style="flex:1;">
+                  <option value="account" {% if p['product_type'] != 'service' %}selected{% endif %}>Account Stock</option>
+                  <option value="service" {% if p['product_type'] == 'service' %}selected{% endif %}>ID Service</option>
+                </select>
+                <input name="region" value="{{ p['region'] or 'Global' }}" placeholder="Region" style="flex:1;">
+                <input name="badges" value="{{ p['badges'] or '' }}" placeholder="featured,popular" style="flex:1;">
+              </div>
+              <div class="flex-row mt-1">
+                <input name="input_label" value="{{ p['input_label'] or 'Player ID' }}" placeholder="Input label" style="flex:1;">
+                <input name="description" value="{{ p['description'] }}" placeholder="Description" style="flex:2;">
+              </div>
+              <button class="btn btn-secondary btn-sm mt-1" type="submit">Save Product</button>
+            </form>
+
+            {% if p['product_type'] != 'service' %}
+              <form method="post" action="{{ url_for('admin_add_stock', prod_id=p['id']) }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <textarea name="stock_lines" rows="2" placeholder="Paste credentials/codes (one per line)"></textarea>
+                <div class="flex-row mt-1">
+                  <input name="stock_file" type="file" accept=".txt" style="flex:1;">
+                  <button class="btn btn-primary btn-sm" type="submit">➕ Add Stock</button>
+                </div>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+{% elif tab == 'coupons' %}
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items:start;">
+    <div class="card">
+      <h2 style="margin-top:0;">🎟️ Create Discount Coupon</h2>
+      <form method="post" action="{{ url_for('admin_create_coupon') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group"><label>Coupon Code</label><input name="code" required placeholder="e.g. ETHIOPIA10"></div>
+        <div class="flex-row">
+          <div class="form-group" style="flex:1;"><label>Type</label>
+            <select name="discount_type">
+              <option value="percent">Percent (%)</option>
+              <option value="fixed">Fixed ($)</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:1;"><label>Value</label><input name="discount_value" type="number" step="0.01" min="1" required placeholder="10"></div>
+          <div class="form-group" style="flex:1;"><label>Max Uses (0=unlim)</label><input name="max_uses" type="number" min="0" value="0"></div>
+        </div>
+        <button class="btn btn-primary" type="submit">Create Coupon</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">📋 Active Coupons</h2>
+      {% if coupons %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Discount</th><th>Used</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {% for cp in coupons %}
+                <tr>
+                  <td><code>{{ cp['code'] }}</code></td>
+                  <td>{{ cp['discount_value'] ~ '%' if cp['discount_type'] == 'percent' else fmt_money(cp['discount_value']) }}</td>
+                  <td>{{ cp['used_count'] }}{% if cp['max_uses'] %}/{{ cp['max_uses'] }}{% endif %}</td>
+                  <td><span class="badge {% if cp['is_active'] %}badge-green{% else %}badge-red{% endif %}">{{ 'Active' if cp['is_active'] else 'Paused' }}</span></td>
+                  <td>
+                    <form method="post" action="{{ url_for('admin_toggle_coupon', coupon_id=cp['id']) }}" style="margin:0;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button class="btn btn-secondary btn-sm" type="submit">{{ 'Disable' if cp['is_active'] else 'Enable' }}</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}<p class="muted">No coupons created yet.</p>{% endif %}
+    </div>
+  </div>
+
+{% elif tab == 'support' %}
+  <div class="card">
+    <h2 style="margin-top:0;">🎫 Customer Support Tickets</h2>
+    {% if tickets %}
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        {% for tk in tickets %}
+          <div style="padding:14px; background:var(--bg-elev); border:1px solid var(--border); border-radius:12px;">
+            <div class="flex-between">
+              <div>
+                <strong>#{{ tk['id'] }} • {{ tk['subject'] }}</strong>
+                <span class="muted">by {{ tk['username'] or tk['full_name'] }}</span>
+                <span class="badge {% if tk['status'] == 'answered' %}badge-green{% elif tk['status'] == 'closed' %}badge-red{% else %}badge-amber{% endif %}">{{ tk['status']|upper }}</span>
+              </div>
+              <div class="flex-row">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('support_ticket', ticket_id=tk['id']) }}">Open Thread</a>
+                {% if tk['status'] != 'closed' %}
+                  <form method="post" action="{{ url_for('admin_close_ticket', ticket_id=tk['id']) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-danger btn-sm" type="submit">Close</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+            {% if tk['status'] != 'closed' %}
+              <form method="post" action="{{ url_for('admin_reply_ticket', ticket_id=tk['id']) }}" class="flex-row mt-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input name="message" required placeholder="Type admin reply..." style="flex:1;">
+                <button class="btn btn-primary btn-sm" type="submit">Send Reply</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}<p class="muted">No support tickets yet.</p>{% endif %}
+  </div>
+
+{% elif tab == 'api' %}
+  <div class="card">
+    <h2 style="margin-top:0;">🔌 Developer API Overview ({{ api_usage['total_requests'] }} requests • {{ api_usage['avg_latency_ms'] }}ms avg)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Developer</th><th>Name</th><th>Prefix</th><th>Env</th><th>Rate Limit</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for k in api_keys %}
+            <tr>
+              <td>#{{ k['id'] }}</td>
+              <td>{{ k['username'] or k['full_name'] }}</td>
+              <td>{{ k['name'] }}</td>
+              <td><code>{{ k['key_prefix'] }}</code></td>
+              <td>{{ k['environment'] }}</td>
+              <td>{{ k['rate_limit_per_min'] }}/min</td>
+              <td>{{ 'Active' if k['is_active'] else 'Revoked' }}</td>
+              <td>
+                {% if k['is_active'] %}
+                  <form method="post" action="{{ url_for('admin_revoke_api_key', key_id=k['id']) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-danger btn-sm" type="submit">Revoke</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif tab == 'customize' %}
+  <form method="post" action="{{ url_for('admin_save_settings') }}" class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items:start;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="card">
+      <h2 style="margin-top:0;">🎨 Brand &amp; Storefront Customization</h2>
+      <div class="form-group"><label>Store Name</label><input name="store_name" value="{{ store['store_name'] }}" required></div>
+      <div class="form-group"><label>Logo Emoji &amp; Accent Color</label>
+        <div class="flex-row">
+          <input name="store_emoji" value="{{ store['store_emoji'] }}" style="width:90px;">
+          <input name="accent_color" type="color" value="{{ store['accent_color'] }}" style="width:74px; height:42px; padding:4px;">
+        </div>
+      </div>
+      <div class="form-group"><label>Hero Title</label><input name="hero_title" value="{{ store['hero_title'] }}"></div>
+      <div class="form-group"><label>Hero Subtitle</label><input name="hero_subtitle" value="{{ store['hero_subtitle'] }}"></div>
+      <div class="form-group"><label>Top Announcement Banner</label><input name="announcement" value="{{ store['announcement'] }}"></div>
+      <div class="form-group"><label>Footer Text</label><input name="footer_text" value="{{ store['footer_text'] }}"></div>
+      <div class="form-group"><label>Support Contact</label><input name="support_contact" value="{{ store['support_contact'] }}"></div>
+      <div class="form-group"><label>Telegram Channel</label><input name="channel_link" value="{{ store['channel_link'] }}" placeholder="https://t.me/..."></div>
+      <div class="form-group">
+        <label><input type="checkbox" name="store_maintenance" value="1" {% if store['store_maintenance'] == '1' %}checked{% endif %} style="width:auto; margin-right:8px;">Maintenance Mode</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">💳 Ethiopia &amp; International Payments</h2>
+      <div class="form-group">
+        <label><input type="checkbox" name="telebirr_enabled" value="1" {% if store['telebirr_enabled'] == '1' %}checked{% endif %} style="width:auto; margin-right:6px;">Enable Telebirr</label>
+        <input name="telebirr_info" value="{{ store['telebirr_info'] }}">
+      </div>
+      <div class="form-group">
+        <label><input type="checkbox" name="cbebirr_enabled" value="1" {% if store['cbebirr_enabled'] == '1' %}checked{% endif %} style="width:auto; margin-right:6px;">Enable CBE Birr</label>
+        <input name="cbebirr_info" value="{{ store['cbebirr_info'] }}">
+      </div>
+      <div class="form-group">
+        <label><input type="checkbox" name="ebirr_enabled" value="1" {% if store['ebirr_enabled'] == '1' %}checked{% endif %} style="width:auto; margin-right:6px;">Enable Ebirr</label>
+        <input name="ebirr_info" value="{{ store['ebirr_info'] }}">
+      </div>
+      <div class="form-group">
+        <label><input type="checkbox" name="bank_enabled" value="1" {% if store['bank_enabled'] == '1' %}checked{% endif %} style="width:auto; margin-right:6px;">Enable Ethiopian Bank Transfer</label>
+        <input name="bank_info" value="{{ store['bank_info'] }}">
+      </div>
+      <div class="form-group">
+        <label><input type="checkbox" name="usdt_enabled" value="1" {% if store['usdt_enabled'] == '1' %}checked{% endif %} style="width:auto; margin-right:6px;">Enable USDT Crypto</label>
+        <input name="usdt_info" value="{{ store['usdt_info'] }}">
+      </div>
+      <div class="flex-row">
+        <div class="form-group" style="flex:1;"><label>ETB / 1 USD</label><input name="etb_rate" type="number" step="0.01" min="1" value="{{ store['etb_rate'] }}" required></div>
+        <div class="form-group" style="flex:1;"><label>Min Top-Up ($)</label><input name="min_topup_usd" type="number" step="0.01" min="0.1" value="{{ store['min_topup_usd'] }}" required></div>
+        <div class="form-group" style="flex:1;"><label>Referral Bonus %</label><input name="referral_bonus_percent" type="number" min="0" max="25" value="{{ store['referral_bonus_percent'] }}"></div>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;">💾 Save All Store Settings</button>
+    </div>
+  </form>
+
+{% elif tab == 'users' %}
+  <div class="card">
+    <h2 style="margin-top:0;">👥 Customers &amp; Admin Roles</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>User</th><th>Balance</th><th>Points</th><th>Role</th><th>Adjust ($)</th><th>Ban</th></tr></thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td>{{ u['user_id'] }}</td>
+              <td><strong>{{ u['username'] or u['full_name'] }}</strong></td>
+              <td><strong>{{ fmt_money(u['balance_cents']) }}</strong></td>
+              <td>{{ u['loyalty_points'] }}</td>
+              <td>
+                <form method="post" action="{{ url_for('admin_set_role', target_id=u['user_id']) }}" class="flex-row" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <select name="role" style="width:115px; padding:5px;">
+                    <option value="">Customer</option>
+                    <option value="support" {% if u['admin_role'] == 'support' %}selected{% endif %}>Support</option>
+                    <option value="manager" {% if u['admin_role'] == 'manager' %}selected{% endif %}>Manager</option>
+                    <option value="superadmin" {% if u['admin_role'] == 'superadmin' %}selected{% endif %}>SuperAdmin</option>
+                  </select>
+                  <button class="btn btn-secondary btn-sm" type="submit">Set</button>
+                </form>
+              </td>
+              <td>
+                <form method="post" action="{{ url_for('admin_adjust_balance', target_id=u['user_id']) }}" class="flex-row" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input name="delta" type="number" step="0.01" placeholder="+10" style="width:86px; padding:5px;" required>
+                  <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+                </form>
+              </td>
+              <td>
+                <form method="post" action="{{ url_for('admin_toggle_ban', target_id=u['user_id']) }}" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="btn btn-danger btn-sm" type="submit">{{ 'Unban' if u['is_banned'] else 'Ban' }}</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif tab == 'analytics' %}
+  <div class="card">
+    <div class="flex-between">
+      <h2 style="margin:0;">📊 Top Selling Products &amp; Sales Report</h2>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin_export_orders_csv') }}">⬇️ Download CSV Report</a>
+    </div>
+    {% if analytics['top_products'] %}
+      <div class="table-wrap mt-2">
+        <table>
+          <thead><tr><th>Product</th><th>Orders</th><th>Total Revenue</th></tr></thead>
+          <tbody>
+            {% for tp in analytics['top_products'] %}
+              <tr>
+                <td><strong>{{ tp['product_name'] }}</strong></td>
+                <td>{{ tp['orders_cnt'] }}</td>
+                <td><strong>{{ fmt_money(tp['rev_cents']) }}</strong></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}<p class="muted mt-2">No sales data yet.</p>{% endif %}
+  </div>
+
+{% elif tab == 'security' %}
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items:start;">
+    <div class="card">
+      <h2 style="margin-top:0;">🛡️ Rotate Admin Password</h2>
+      <form method="post" action="{{ url_for('admin_change_password') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-group"><label>Current Admin Password</label><input name="current_password" type="password" required></div>
+        <div class="form-group"><label>New Password (min 8 chars)</label><input name="new_password" type="password" required minlength="8"></div>
+        <div class="form-group"><label>Confirm New Password</label><input name="confirm_password" type="password" required minlength="8"></div>
+        <button class="btn btn-primary" type="submit">🔐 Update Admin Password</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">📜 Security Audit Log</h2>
+      {% if audit_logs %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>IP</th></tr></thead>
+            <tbody>
+              {% for log in audit_logs %}
+                <tr>
+                  <td class="muted">{{ log['created_at'] }}</td>
+                  <td>{{ log['actor'] }}</td>
+                  <td><code>{{ log['action'] }}</code> <span class="muted">{{ log['details'] }}</span></td>
+                  <td class="muted">{{ log['ip_address'] }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}<p class="muted">No events recorded yet.</p>{% endif %}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

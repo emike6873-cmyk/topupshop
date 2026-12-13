@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ product['name'] }} — {{ store['store_name'] }}{% endblock %}
+
+{% block content %}
+{% set is_service = (product['product_type'] == 'service') %}
+{% set can_buy = is_service or (product['stock_count'] > 0) %}
+
+<div class="mb-2" style="margin-bottom:14px;">
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('shop', cat=product['category_id']) }}">⬅️ Back to {{ product['category_name'] }}</a>
+</div>
+
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items:start;">
+  <div class="card" style="padding:0; overflow:hidden;">
+    <img src="{{ product['image_url'] or '/static/img/products/default.svg' }}" alt="{{ product['name'] }}" style="width:100%; display:block; aspect-ratio:16/10; object-fit:cover;">
+    <div style="padding:20px;">
+      <div class="flex-row">
+        <span class="badge badge-pink">{{ product['category_name'] }}</span>
+        <span class="badge badge-amber">🌍 {{ product['region'] or 'Global' }}</span>
+        <span class="badge badge-green">⚡ {{ product['delivery_method'] or 'Instant' }}</span>
+      </div>
+      <h1 style="margin:12px 0 8px;">{{ product['name'] }}</h1>
+      <p class="muted" style="line-height:1.6;">{{ product['description'] }}</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex-between">
+      <div>
+        <div class="stat-label">Price</div>
+        <div class="flex-row" style="align-items:baseline;">
+          <span
+            id="detail-price-display"
+            style="font-size:2rem; font-weight:900; color:var(--text);"
+            data-discount="{{ product['discount_percent'] or 0 }}"
+            data-etb-rate="{{ etb_rate }}"
+            data-curr-sym="{{ cfg.currency_symbol }}"
+          >{{ fmt_money(eff_cents) }}</span>
+          <span id="detail-etb-display" class="muted">~{{ fmt_etb(eff_cents) }}</span>
+        </div>
+      </div>
+      <div>
+        {% if is_service %}
+          <span class="badge badge-green">Available</span>
+        {% elif product['stock_count'] > 0 %}
+          <span class="badge badge-green">{{ product['stock_count'] }} in stock</span>
+        {% else %}
+          <span class="badge badge-red">Out of stock</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <form method="post" action="{{ url_for('buy_product', product_id=product['id']) }}" class="mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" id="selected-package-input" name="package_name" value="{{ packages[0]['name'] if packages else '' }}">
+
+      {% if packages %}
+        <label>Available Packages</label>
+        <div class="pkg-grid">
+          {% for pkg in packages %}
+            <button
+              type="button"
+              class="pkg-option {% if loop.first %}selected{% endif %}"
+              data-pkg-name="{{ pkg['name'] }}"
+              data-price-cents="{{ pkg['price_cents'] }}"
+            >
+              <div style="font-weight:700; font-size:0.88rem;">{{ pkg['name'] }}</div>
+              <div class="muted" style="font-size:0.8rem;">{{ fmt_money(pkg['price_cents']) }}</div>
+            </button>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if current_user %}
+        {% if is_service %}
+          <div class="form-group">
+            <label for="delivery_input">{{ product['input_label'] or 'Player ID / Account Info' }} *</label>
+            <input id="delivery_input" name="delivery_input" required placeholder="Enter {{ product['input_label'] or 'Player ID' }}">
+          </div>
+        {% endif %}
+
+        <div class="flex-row">
+          <div class="form-group" style="width:110px;">
+            <label for="detail-qty-input">Qty</label>
+            <input id="detail-qty-input" name="quantity" type="number" value="1" min="1" max="{{ 50 if is_service else [1, product['stock_count']]|max }}">
+          </div>
+          <div class="form-group" style="flex:1;">
+            <label for="coupon_code">Coupon Code (Optional)</label>
+            <input id="coupon_code" name="coupon_code" placeholder="PROMO10">
+          </div>
+        </div>
+
+        {% if can_buy %}
+          <div class="flex-row mt-1">
+            <button class="btn btn-primary" type="submit" style="flex:2;">⚡ {{ t('buy_now') }}</button>
+            <button class="btn btn-secondary" type="submit" formaction="{{ url_for('cart_add', product_id=product['id']) }}" style="flex:1;">🛒 {{ t('add_to_cart') }}</button>
+          </div>
+        {% else %}
+          <button class="btn btn-secondary" disabled style="width:100%;">{{ t('out_of_stock') }}</button>
+        {% endif %}
+      {% else %}
+        <div class="mt-2">
+          <a class="btn btn-primary" href="{{ url_for('login', next=request.path) }}" style="width:100%;">⚡ Sign In to Purchase</a>
+          <p class="muted mt-1" style="text-align:center;">No account? <a href="{{ url_for('register') }}">Create one free</a></p>
+        </div>
+      {% endif %}
+    </form>
+
+    {% if current_user %}
+      <form method="post" action="{{ url_for('toggle_save', product_id=product['id']) }}" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-secondary btn-sm" type="submit" style="width:100%;">
+          {{ '❤️ Saved in Wishlist (Remove)' if product['id'] in saved_ids else '🤍 Save Product to Wishlist' }}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if related %}
+  <div class="section-head">
+    <h2>✨ Recommended For You</h2>
+  </div>
+  <div class="grid">
+    {% for p in related %}{% include "_product_card.html" %}{% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="{{ lang }}" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ store['store_name'] }}{% endblock %}</title>
+  <meta name="description" content="{{ store['hero_subtitle'] }}">
+  <meta property="og:title" content="{{ store['store_name'] }} — {{ store['hero_title'] }}">
+  <meta property="og:description" content="{{ store['hero_subtitle'] }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>:root { --accent: {{ store['accent_color'] }}; }</style>
+</head>
+<body>
+  {% if store['announcement'] %}
+    <div class="announcement-bar">{{ store['announcement'] }}</div>
+  {% endif %}
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-badge">{{ store['store_emoji'] }}</span>
+        <span>{{ store['store_name'] }}</span>
+      </a>
+
+      <button id="nav-toggle-btn" class="btn btn-secondary btn-sm nav-toggle" type="button">☰ Menu</button>
+
+      <nav id="main-nav-links" class="nav-links">
+        <a class="nav-link {% if request.endpoint in ('index', 'shop', 'product_detail') %}active{% endif %}" href="{{ url_for('shop') }}">{{ t('nav_shop') }}</a>
+        <a class="nav-link {% if request.endpoint == 'support' %}active{% endif %}" href="{{ url_for('support') }}">{{ t('nav_support') }}</a>
+        <a class="nav-link {% if request.endpoint == 'developers' %}active{% endif %}" href="{{ url_for('developers') }}">{{ t('nav_developers') }}</a>
+
+        {% if current_user %}
+          <a class="nav-link {% if request.endpoint == 'topup' %}active{% endif %}" href="{{ url_for('topup') }}">{{ t('nav_topup') }}</a>
+          <a class="nav-link {% if request.endpoint == 'cart' %}active{% endif %}" href="{{ url_for('cart') }}">🛒 {{ t('nav_cart') }}{% if cart_count %} ({{ cart_count }}){% endif %}</a>
+          <a class="nav-link {% if request.endpoint == 'account' %}active{% endif %}" href="{{ url_for('account') }}">{{ t('nav_account') }}{% if unread_notifs %} 🔔{{ unread_notifs }}{% endif %}</a>
+          <span class="wallet-pill">💰 {{ fmt_curr(current_user['balance_cents']) }}</span>
+        {% else %}
+          <a class="nav-link {% if request.endpoint == 'login' %}active{% endif %}" href="{{ url_for('login') }}">Sign In</a>
+          <a class="btn btn-primary btn-sm" href="{{ url_for('register') }}">Create Account</a>
+        {% endif %}
+
+        {% if is_admin %}
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('admin_dashboard') }}">🛠 {{ t('nav_admin') }}</a>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('update_preferences') }}" class="flex-row" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <select name="currency" class="pref-select" data-autosubmit="true" aria-label="Currency">
+            {% for c in ('USD', 'ETB', 'EUR', 'GBP') %}
+              <option value="{{ c }}" {% if active_currency == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+          <select name="lang" class="pref-select" data-autosubmit="true" aria-label="Language">
+            <option value="en" {% if lang == 'en' %}selected{% endif %}>EN</option>
+            <option value="am" {% if lang == 'am' %}selected{% endif %}>አማ</option>
+          </select>
+        </form>
+
+        <button id="theme-toggle-btn" class="btn btn-secondary btn-sm" type="button" title="Toggle Dark/Light Mode">☀️</button>
+
+        {% if current_user %}
+          <form method="post" action="{{ url_for('logout') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-secondary btn-sm" type="submit">Logout</button>
+          </form>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if default_admin_pwd_warning %}
+      <div class="flash flash-warning flex-between">
+        <span>⚠️ Security Notice: Default admin password is still active. Rotate it now before publishing online!</span>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('admin_dashboard', tab='security') }}">Change Password</a>
+      </div>
+    {% endif %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="flash flash-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container flex-between">
+      <span>{{ store['store_emoji'] }} {{ store['footer_text'] }} • 1 USD = {{ "%g"|format(etb_rate) }} ETB</span>
+      <div class="flex-row">
+        <span>🆘 Support: <strong>{{ support_contact }}</strong></span>
+        {% if channel_url %}
+          <span>• <a href="{{ channel_url }}" target="_blank" rel="noopener">📢 Telegram Channel</a></span>
+        {% endif %}
+        <span>• <a href="{{ url_for('developers') }}">API Docs</a></span>
+        {% if not is_admin %}
+          <span>• <a href="{{ url_for('admin_login') }}">Admin</a></span>
+        {% endif %}
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating AI Support Assistant -->
+  <button id="ai-fab-btn" class="ai-fab" type="button">🤖 AI Support</button>
+  <div id="ai-drawer" class="ai-drawer" aria-label="AI Support Assistant">
+    <div class="ai-header">
+      <span>⚡ TOPUPSHOP Assistant</span>
+      <button id="ai-close-btn" class="btn btn-secondary btn-sm" type="button">✕</button>
+    </div>
+    <div id="ai-chat-messages" class="ai-messages">
+      <div class="ai-msg bot">Hi! Ask me about PUBG/Free Fire prices, Telebirr/CBE Birr/USDT top-ups, order tracking, refunds, or API keys.</div>
+    </div>
+    <form id="ai-chat-form" class="ai-form" data-csrf="{{ csrf_token }}">
+      <input id="ai-chat-input" placeholder="Ask a question..." autocomplete="off">
+      <button class="btn btn-primary btn-sm" type="submit">Send</button>
+    </form>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

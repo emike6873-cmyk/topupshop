@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Admin Sign In — TopUp Shop{% endblock %}
+
+{% block content %}
+<div style="max-width: 420px; margin: 24px auto;">
+  <div class="card">
+    <h2 style="margin-top:0;">🛠 Admin Sign In</h2>
+    <p class="muted">Sign in with your administrator credentials configured in <code>.env</code>.</p>
+    <form method="post" class="mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-group">
+        <label for="username">Admin Username</label>
+        <input id="username" name="username" required autocomplete="username" placeholder="admin">
+      </div>
+      <div class="form-group">
+        <label for="password">Admin Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;">Open Admin Dashboard</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
